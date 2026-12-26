@@ -328,8 +328,8 @@ def main():
             (OUT / f"{name}{suffix}.svg").write_text(draw(still, mobile))
         src = lambda media, s: f'<source media="{media}" srcset="tiles/{name}{s}.svg">'
         html.append(f'<a href="{href}"><picture>'
-            + src("(max-width: 767px) and (prefers-reduced-motion: reduce)", "-mobile-still")
-            + src("(prefers-reduced-motion: reduce)", "-still") + src("(max-width: 767px)", "-mobile")
+            + src("(max-width: 1011px) and (prefers-reduced-motion: reduce)", "-mobile-still")
+            + src("(prefers-reduced-motion: reduce)", "-still") + src("(max-width: 1011px)", "-mobile")
             + f'<img align="top" width="{width}" src="tiles/{name}.svg" alt="{alt}"></picture></a>')
     (ROOT / "README.md").write_text("<p>" + "".join(html) + "</p>\n")
     for p in sorted(OUT.glob("*.svg")): print(f"{p.stat().st_size/1024:7.1f} KB  {p.name}")
