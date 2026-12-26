@@ -1,0 +1,41 @@
+name: Live tiles
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      redraw:
+        description: Redraw the sculpture even if nothing changed
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  live:
+    # The title is only ever compared here. The script reads issues through the API.
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'block:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One at a time. GitHub drops all but the newest waiting run, which is fine: each run takes every open issue.
+    concurrency:
+      group: live
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.17"
+          enable-cache: false
+      - run: uv run --locked --script src/live.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REDRAW: ${{ inputs.redraw }}
