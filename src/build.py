@@ -204,6 +204,15 @@ def kit(still, mobile):
             t.add(f'<circle cx="{n(56 + c*48)}" cy="{n(142 + r*49)}" r="{rs[0]}" fill="{INK}">{t.steps("r", rs, 12.5, .5, (c + r) * .028)}</circle>')
     return t.svg("35 components")
 
+def counts(still, mobile):
+    """The two square tiles as one image. GitHub pads floated images by 20px, so the
+    page is built from inline rows, and a tile can only span rows beside a stack."""
+    a, b = originals(still, mobile), kit(still, mobile).replace('id="t"', 'id="u"').replace("url(#t)", "url(#u)")
+    b = b.replace("<svg ", '<svg y="400" ', 1).replace("<title>35 components</title>", "")
+    a = a.replace('viewBox="0 0 400 400" width="400" height="400"', 'viewBox="0 0 400 800" width="400" height="800"', 1)
+    a = a.replace("<title>18 Originals</title>", "<title>18 Originals, 35 components</title>")
+    return a.removesuffix("</svg>") + b + "</svg>"
+
 # ---------------------------------------------------------------- 5. Outcraft Design
 def design(still, mobile):
     W, H = 500, 600 if mobile else 560; t = Tile(W, H, GREEN, still)
@@ -303,11 +312,10 @@ def json_(still, mobile):
 SITE, GH = "https://outcraft-ui.vercel.app", "https://github.com/ybbb123"
 TILES = [
     ("yb", hero, "100%", f"{GH}?tab=repositories", "yb"),
-    ("outcraft-ui", ui, "66.6667%", SITE, "Outcraft UI. Interfaces worth stopping for. A web page tips back into space and its layers float apart."),
-    ("originals", originals, "33.3333%", f"{SITE}/originals", "18 Originals. Eighteen bars turning like a sun."),
-    ("components", kit, "33.3333%", f"{SITE}/kit", "35 components. Thirty-five dots that spell out 35, then UI."),
-    ("outcraft-design", design, "41.6667%", f"{GH}/Outcraft-Design", "Outcraft Design. Taste, installable. A letter a changing weight with its curves exposed."),
-    ("muscle-recovery-engine", muscle, "58.3333%", f"{GH}/Muscle-recovery-engine", "Muscle Recovery Engine. How muscles recover, simulated. In research. A muscle made of fibres contracts and relaxes."),
+    ("outcraft-ui", ui, "66.66%", SITE, "Outcraft UI. Interfaces worth stopping for. A web page tips back into space and its layers float apart."),
+    ("counts", counts, "33.33%", f"{SITE}/originals", "18 Originals and 35 components. Eighteen bars turn like a sun; thirty-five dots spell out 35, then UI."),
+    ("outcraft-design", design, "41.66%", f"{GH}/Outcraft-Design", "Outcraft Design. Taste, installable. A letter a changing weight with its curves exposed."),
+    ("muscle-recovery-engine", muscle, "58.33%", f"{GH}/Muscle-recovery-engine", "Muscle Recovery Engine. How muscles recover, simulated. In research. A muscle made of fibres contracts and relaxes."),
     ("json", json_, "100%", GH, "who is Json"),
 ]
 
@@ -322,8 +330,8 @@ def main():
         html.append(f'<a href="{href}"><picture>'
             + src("(max-width: 767px) and (prefers-reduced-motion: reduce)", "-mobile-still")
             + src("(prefers-reduced-motion: reduce)", "-still") + src("(max-width: 767px)", "-mobile")
-            + f'<img align="left" width="{width}" src="tiles/{name}.svg" alt="{alt}"></picture></a>')
-    (ROOT / "README.md").write_text("".join(html) + '\n<br clear="both">\n')
+            + f'<img align="top" width="{width}" src="tiles/{name}.svg" alt="{alt}"></picture></a>')
+    (ROOT / "README.md").write_text("<p>" + "".join(html) + "</p>\n")
     for p in sorted(OUT.glob("*.svg")): print(f"{p.stat().st_size/1024:7.1f} KB  {p.name}")
 
 main()
