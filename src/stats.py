@@ -12,7 +12,7 @@ def fetch(call, last):
         q = '{user(login:"%s"){contributionsCollection{contributionCalendar{totalContributions} restrictedContributionsCount}}}' % USER
         c = call("POST", "https://api.github.com/graphql", {"query": q})["data"]["user"]["contributionsCollection"]; return c["contributionCalendar"]["totalContributions"] - c["restrictedContributionsCount"]
     sources = dict(contributions=contributions,
-        pulls=lambda: call("GET", f"https://api.github.com/search/issues?q=type:pr+author:{USER}+is:public")["total_count"],
+        pulls=lambda: json.loads(read(f"https://api.github.com/search/issues?q=type:pr+author:{USER}+is:public&per_page=1"))["total_count"],      # signed out: the job's own token only finds this repo
         components=lambda: int(re.search(r"(\d+) components", read(f"https://raw.githubusercontent.com/{USER}/Outcraft-UI/main/README.md"))[1]),
         downloads=lambda: json.loads(read(f"https://api.npmjs.org/downloads/point/last-month/{PACKAGE}"))["downloads"])
     out = dict(last)
