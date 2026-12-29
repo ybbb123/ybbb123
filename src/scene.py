@@ -155,22 +155,22 @@ def face_yb(w, h, ts, cs, g):
     return update
 
 def face_originals(w, h, ts, cs, g):
-    n = 18; k = min(w - 40, h - ts - 56)/292; tile_text(B.text("18 Originals", 24, 22 + ts*.72, ts), w, h, g)
-    hub = empty(g); hub.location = (0, -((h + ts + 18)/2 - h/2)/U, 0); me = block_mesh(1, 13*k/U, 1, .02); me.materials.append(INK()); bars = []
+    n = 8; k = min(w - 40, h - ts - 56)/292; tile_text(B.text("8 Effects", 24, 22 + ts*.72, ts), w, h, g)
+    hub = empty(g); hub.location = (0, -((h + ts + 18)/2 - h/2)/U, 0); me = block_mesh(1, 20*k/U, 1, .02); me.materials.append(INK()); bars = []
     for i in range(n):
-        o = link(bpy.data.objects.new("bar", me), hub); o.rotation_euler.z = -radians(i*20); bars.append(o)
+        o = link(bpy.data.objects.new("bar", me), hub); o.rotation_euler.z = -radians(i*360/n); bars.append(o)
     ring = link(bpy.data.objects.new("hub", puck_mesh(19*k/U, .2, .04)), hub); ring.data.materials.append(mat(B.PAPER, .25, .7)); ring.location.z = .1
     def update(t):
         hub.rotation_euler.z = -2*pi*t/T; q = (t/(T/3)) % 1
         for i, o in enumerate(bars):
-            l = k*(88 + 46*sin(2*pi*(q + 2*i/n)) + 10*sin(2*pi*(2*q + 3*i/n))); a = 26*k; high = .06 + .26*(l/k - 32)/112
+            l = k*(100 + 40*sin(2*pi*(q + i/2))); a = 26*k; high = .06 + .26*(l/k - 32)/112
             o.scale = ((l - a)/U, 1, high); r = (a + l)/2/U; e = o.rotation_euler.z; o.location = (r*cos(e), r*sin(e), high/2)
     return update
 
 def face_kit(w, h, ts, cs, g):
-    maps = ["###.###" "..#.#.." "###.###" "..#...#" "###.###", "#"*35, ".#.#.#." "#.#.#.#" ".#.#.#." "#.#.#.#" ".#.#.#.",
+    maps = ["..###.." ".#...#." "..###.." ".#...#." "..###..", "#"*35, ".#.#.#." "#.#.#.#" ".#.#.#." "#.#.#.#" ".#.#.#.",
             "#.#.###" "#.#..#." "#.#..#." "#.#..#." "###.###", "..###.." ".#...#." "#..#..#" ".#...#." "..###.."]
-    tile_text(B.text("35 Components", 24, 22 + ts*.72, ts), w, h, g); top = 22 + ts + 26
+    tile_text(B.text("8 Sections", 24, 22 + ts*.72, ts), w, h, g); top = 22 + ts + 26
     gx = (w - 48)/6.88; gy = min((h - top - 24)/4.88, gx*1.04); R = min(gx, gy)*.44; y0 = h - 24 - R - 4*gy; dots = []
     me = puck_mesh(R/U, 1, .035); me.materials.append(INK())
     for r in range(5):

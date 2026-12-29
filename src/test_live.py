@@ -15,7 +15,7 @@ def call(method, url, body=None):
     if "reply" in BREAK: raise OSError("GitHub is down")
     if method == "POST": i["said"].append(body["body"])
     else: i["state"], i["why"] = "closed", body["state_reason"]
-live.call = call; stats.fetch = lambda call, last: last or dict(contributions=1, pulls=2, components=3, downloads=4)
+live.call = call; stats.fetch = lambda call, last: last or dict(contributions=1, pulls=2, sections=3, downloads=4)
 drawn = []; real = sculpture.pictures
 sculpture.pictures = lambda state, **kw: drawn.append(len(state["blocks"])) or {"sculpture.avif": b"x", "sculpture-still.webp": b"y"}
 def state(): return json.loads(subprocess.run(["git", "-C", str(remote), "show", "live:state.json"], capture_output=True, text=True, check=True).stdout)

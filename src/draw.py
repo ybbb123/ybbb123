@@ -128,9 +128,9 @@ def face_yb(w, h, ts, cs):
     return merged(out, "ink", .16)
 
 def face_originals(w, h, ts, cs):
-    n = 18; k = min(w - 40, h - ts - 56)/292; hub = np.array((0, -((h + ts + 18)/2 - h/2)/U)); hw = 13*k/U/2; out = words("18 Originals", 24, 22 + ts*.72, ts, w, h)
+    n = 8; k = min(w - 40, h - ts - 56)/292; hub = np.array((0, -((h + ts + 18)/2 - h/2)/U)); hw = 20*k/U/2; out = words("8 Effects", 24, 22 + ts*.72, ts, w, h)
     def bar(t, i):
-        q = (t/(T/3)) % 1; l = k*(88 + 46*sin(2*pi*(q + 2*i/n)) + 10*sin(2*pi*(2*q + 3*i/n))); e = -radians(i*20) - 2*pi*t/T
+        q = (t/(T/3)) % 1; l = k*(100 + 40*sin(2*pi*(q + i/2))); e = -radians(i*360/n) - 2*pi*t/T
         return quad(26*k/U, -hw, l/U, hw) @ np.array([(cos(e), sin(e)), (-sin(e), cos(e))]) + hub, .06 + .26*(l/k - 32)/112
     B_ = lambda t: [bar(t, i) for i in range(n)]
     one = lambda t: (hub[None], np.array([19*k/U])); hub_, cap = [Part("tubes", B.PAPER, discs=one, z0=lambda t: 0., z1=lambda t: .2, gain=.62)], [Part("discs", B.PAPER, discs=one, z1=lambda t: .2)]
@@ -139,11 +139,11 @@ def face_originals(w, h, ts, cs):
     out.append(Part("fill", B.INK, ops=RECT*n, pts=lambda t: np.concatenate([at(f, z) for f, z in B_(t)]), edge=True))
     # The bars nearest the camera stand in front of the hub, so their inner ends are laid over it once more; each grows in and out along itself, unseen.
     def near(t, i):
-        e = -radians(i*20) - 2*pi*t/T; f, z = bar(t, i); f = f.copy(); g = smooth((-sin(e) - .1)/.35)*.45; f[1], f[2] = f[0] + (f[1] - f[0])*g, f[3] + (f[2] - f[3])*g; return at(f, z)
+        e = -radians(i*360/n) - 2*pi*t/T; f, z = bar(t, i); f = f.copy(); g = smooth((-sin(e) - .1)/.35)*.45; f[1], f[2] = f[0] + (f[1] - f[0])*g, f[3] + (f[2] - f[3])*g; return at(f, z)
     return out + cap + [Part("fill", B.INK, ops=RECT*n, pts=lambda t: np.concatenate([near(t, i) for i in range(n)]), away=False)]
 
 def face_kit(w, h, ts, cs):
-    maps = ["###.###" "..#.#.." "###.###" "..#...#" "###.###", "#"*35, ".#.#.#." "#.#.#.#" ".#.#.#." "#.#.#.#" ".#.#.#.",
+    maps = ["..###.." ".#...#." "..###.." ".#...#." "..###..", "#"*35, ".#.#.#." "#.#.#.#" ".#.#.#." "#.#.#.#" ".#.#.#.",
             "#.#.###" "#.#..#." "#.#..#." "#.#..#." "###.###", "..###.." ".#...#." "#..#..#" ".#...#." "..###.."]
     top = 22 + ts + 26; gx = (w - 48)/6.88; gy = min((h - top - 24)/4.88, gx*1.04); R = min(gx, gy)*.44; y0 = h - 24 - R - 4*gy; mid, order, on = [], [], []
     for r in range(5):
@@ -154,7 +154,7 @@ def face_kit(w, h, ts, cs):
         for s, o in zip(order, on): i, j, q = between(maps, t, T, .5, s*.028); v.append(lerp(1. if o[i] else .2, 1. if o[j] else .2, q))
         return np.array(v)
     high = lambda t: .02 + .19*size(t); discs = lambda t: (mid, R/U*size(t))
-    return words("35 Components", 24, 22 + ts*.72, ts, w, h) + [Part("discs", "#000000", discs=lambda t: (mid + SUN*high(t)[:, None], R/U*size(t)), z1=lambda t: .001, op=.2, away=False),
+    return words("8 Sections", 24, 22 + ts*.72, ts, w, h) + [Part("discs", "#000000", discs=lambda t: (mid + SUN*high(t)[:, None], R/U*size(t)), z1=lambda t: .001, op=.2, away=False),
         Part("tubes", B.INK, discs=discs, z0=lambda t: 0., z1=high, gain=.55), Part("discs", B.INK, discs=discs, z1=high, edge=True)]
 
 def glyph(wt, size, w, h, base):

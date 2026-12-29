@@ -141,7 +141,7 @@ def readme():
         link(f"{REPO}/issues?q=is%3Aissue+block", moving("sculpture", "98.67%", "Build this with me. A sculpture made of coloured blocks, placed one by one by visitors.", LATER.format("live/{}"), "avif", "webp")),
         "".join(link(f"{REPO}/issues/new?title=block%3A%20{c}&body=Press%20the%20green%20button%20to%20drop%20your%20{c}%20block.", fixed(f"block-{c}", "16.445%", f"Place a {c} block")) for c, _, _ in COLOURS),
         "".join(link(href, fixed(slug, "32.89%", label)) for slug, label, href in LINKS),
-        fixed("stats", "98.67%", "Public contributions this year, pull requests, components, and npm downloads this month.", LATER.format("live/{}")),
+        fixed("stats", "98.67%", "Public contributions this year, pull requests, website sections, and npm downloads this month.", LATER.format("live/{}")),
     ]
     (ROOT / "README.md").write_text("<p align=\"center\">" + "".join(rows) + "</p>\n")
 

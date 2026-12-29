@@ -3,7 +3,7 @@ import json, re, urllib.request
 import build as B
 
 USER, PACKAGE = "ybbb123", "outcraft"
-LABELS = dict(contributions="contributions this year", pulls="pull requests", components="components", downloads="npm downloads this month")
+LABELS = dict(contributions="contributions this year", pulls="pull requests", sections="website sections", downloads="npm downloads this month")
 def read(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "readme-stats"}), timeout=30) as f: return f.read().decode()
 
@@ -13,9 +13,9 @@ def fetch(call, last):
         c = call("POST", "https://api.github.com/graphql", {"query": q})["data"]["user"]["contributionsCollection"]; return c["contributionCalendar"]["totalContributions"] - c["restrictedContributionsCount"]
     sources = dict(contributions=contributions,
         pulls=lambda: json.loads(read(f"https://api.github.com/search/issues?q=type:pr+author:{USER}+is:public&per_page=1"))["total_count"],      # signed out: the job's own token only finds this repo
-        components=lambda: int(re.search(r"(\d+) components", read(f"https://raw.githubusercontent.com/{USER}/Outcraft-UI/main/README.md"))[1]),
+        sections=lambda: len(set(re.findall(r"outcraft-ui\.vercel\.app/sections/([\w-]+)", read(f"https://raw.githubusercontent.com/{USER}/Outcraft-UI/main/README.md")))) or 1/0,      # none found means the page changed, so the last count stands
         downloads=lambda: json.loads(read(f"https://api.npmjs.org/downloads/point/last-month/{PACKAGE}"))["downloads"])
-    out = dict(last)
+    out = {k: v for k, v in last.items() if k in sources}
     for name, get in sources.items():
         try: v = get()
         except Exception as e: print("kept the last", name, "-", type(e).__name__); continue
