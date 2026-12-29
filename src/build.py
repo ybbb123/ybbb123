@@ -122,17 +122,22 @@ def buttons():
         svg(slug, 400, 96, label, GREY, text(label, INSET, 59, 30) + arrow(352, 58, 20, INK)); svg(f"{slug}-tall", 400, 150, label, GREY, text(label, INSET_TALL, 90, 42) + arrow(326, 88, 28, INK))
 
 def link(href, inner): return f'<a href="{href}">{inner}</a>'
+# The scene's space is held open while it loads, so it is the first thing seen and nothing jumps when it lands. GitHub leaves a picture's height to
+# the picture, so the height has to be known: the README is 846 wide on desktop, and 82 narrower than the screen on phones. Other widths don't hold.
+PHONES = (320, 344, 360, 375, 384, 390, 393, 402, 411, 412, 414, 428, 430, 440)
+HOLD = [(f"(min-width: {w}px) and (max-width: {w}.98px)", "-tall", round((w - 82)*TALL["H"]/1200)) for w in PHONES] + [("(min-width: 1280px)", "", round(846*WIDE["H"]/1200))]
 KINDS = {"avif": "image/avif", "webp": "image/webp", "svg": "image/svg+xml"}
-def moving(name, width, alt, at=TILES, loop="svg", still="svg"):
+def moving(name, width, alt, at=TILES, loop="svg", still="svg", hold=()):
     """A loop, and a still for browsers that can't play it and people who prefer less motion."""
-    s = lambda media, file, kind: f'<source {media}type="{KINDS[kind]}" srcset="{at.format(f"{file}.{kind}")}">'
+    s = lambda media, file, kind, size="": f'<source {media}type="{KINDS[kind]}" {size}srcset="{at.format(f"{file}.{kind}")}">'
     return (f'<picture>{s(f'media="{PHONE} and {STILL}" ', f"{name}-tall-still", still)}{s(f'media="{STILL}" ', f"{name}-still", still)}'
+        + "".join(s(f'media="{media}" ', name + suffix, loop, f'width="{width}" height="{h}" ') for media, suffix, h in hold) +
         f'{s(f'media="{PHONE}" ', f"{name}-tall", loop)}{s("", name, loop)}<img align="top" width="{width}" src="{at.format(f"{name}-still.{still}")}" alt="{alt}"></picture>')
 def fixed(name, width, alt, at=LATER.format("main/tiles/{}")): return f'<picture><source media="{PHONE}" srcset="{at.format(f"{name}-tall.svg")}"><img align="top" width="{width}" src="{at.format(f"{name}.svg")}" alt="{alt}"></picture>'
 
 def readme():
     rows = [
-        link(SITE, moving("scene", "100%", "yb. A grid of six 3D tiles lifts off the page, turns in space and lands as one giant yb, then flips back. Outcraft UI: interfaces worth stopping for.")),
+        link(SITE, moving("scene", "100%", "yb. A grid of six 3D tiles lifts off the page, turns in space and lands as one giant yb, then flips back. Outcraft UI: interfaces worth stopping for.", hold=HOLD)),
         link(f"{REPO}/issues?q=is%3Aissue+block", moving("sculpture", "98.67%", "Build this with me. A sculpture made of coloured blocks, placed one by one by visitors.", LATER.format("live/{}"), "avif", "webp")),
         "".join(link(f"{REPO}/issues/new?title=block%3A%20{c}&body=Press%20the%20green%20button%20to%20drop%20your%20{c}%20block.", fixed(f"block-{c}", "16.445%", f"Place a {c} block")) for c, _, _ in COLOURS),
         "".join(link(href, fixed(slug, "32.89%", label)) for slug, label, href in LINKS),
