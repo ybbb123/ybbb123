@@ -1,8 +1,8 @@
-"""Renders the 3D scene. Run inside Blender 5.3:
+"""Renders the 3D scene, so light.py can measure its light for draw.py. The page itself shows draw.py's version. Run inside Blender 5.3:
 
   uv pip install --target <deps> --python-version 3.13 --only-binary :all: fonttools brotli skia-pathops
   PYTHONPATH=<deps> blender -b --python-use-system-env --python src/scene.py -- \
-      --out <folder> [--tall | --solo design|muscle] [--fps 60] [--from 0 --to 18 | --at 4.3,10.7 | --check] [--width 1200] [--samples 48]
+      --out <folder> [--tall] [--fps 60] [--from 0 --to 18 | --at 4.3,10.7 | --check] [--width 1200] [--samples 48]
 
 Every frame is posed from a time t, so nothing is keyframed and any moment can be rendered alone.
 """
@@ -18,12 +18,12 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True); ap.add_argument("--tall", action="store_true")
 ap.add_argument("--fps", type=float, default=60); ap.add_argument("--from", dest="t0", type=float, default=0)
 ap.add_argument("--to", dest="t1", type=float); ap.add_argument("--at"); ap.add_argument("--width", type=int, default=1200)
-ap.add_argument("--solo", choices=("design", "muscle"), help="one project on its own instead of the whole scene"); ap.add_argument("--samples", type=int, default=48); ap.add_argument("--check", action="store_true")
+ap.add_argument("--samples", type=int, default=48); ap.add_argument("--check", action="store_true")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
 L = B.TALL if A.tall else B.WIDE
-W, H, U = (876, 606, 100) if A.solo else (1200, L["H"], 100)          # design units, and design units per Blender unit
-T = 8.0 if A.solo else 18.0
+W, H, U = 1200, L["H"], 100          # design units, and design units per Blender unit
+T = 18.0
 A.t1 = A.t1 or T
 TH = .36                              # slab thickness
 UP, DOWN, TUMBLE, POSTER = (1.5, 4.3), (9.7, 12.0), (5.7, .85, 2.6), (12.0, 13.0)
@@ -304,7 +304,7 @@ def split_at(t):
         if a <= t <= b: return lerp(x, y, ramp(t, a, b))
 lay = empty()       # the poster lies here, whole, and is cut into the backs
 poster = [outline(p, .07, INK(), lay, .016) for p in poster_paths(.5)]
-for name, (front, back, axis, delay, lift) in ({} if A.solo else B.CAST).items():
+for name, (front, back, axis, delay, lift) in B.CAST.items():
     x, y, w, h = L["at"][name]; fw, fh = w - 2*B.GUT, h - 2*B.GUT; root = empty(); body = empty(root)
     top = block(fw/U, fh/U, TH/2, mat(front), body, (0, 0, TH/4)); low = block(fw/U, fh/U, TH/2, mat(back), body, (0, 0, -TH/4))
     g = empty(body); g.location.z = TH/2; update = FACES[name](fw, fh, L["ts"][name], L["cs"], g)
@@ -371,99 +371,6 @@ area((-14, 13, 14), 8, 2300); area((13, 9, 5), 2.2, 500, sy=12); area((-14, -4, 
 me = bpy.data.meshes.new("floor"); me.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)]); floor = link(bpy.data.objects.new("floor", me), None); floor.is_shadow_catcher = True
 def depth(t): return -7*ramp(t, FLIP[0] - .25, FLIP[0] + .55)*(1 - ramp(t, TURNED - .6, TURNED + .3))      # the floor makes room for the turning tiles
 
-# ---------------------------------------------------------------- one project on its own
-def glass():
-    m = bpy.data.materials.new("glass"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; out = nt.nodes["Material Output"]
-    b.inputs["Base Color"].default_value = (.93, 1, .97, 1); b.inputs["Roughness"].default_value = .03; b.inputs["Transmission Weight"].default_value = 1; b.inputs["IOR"].default_value = 1.42
-    see = nt.nodes.new("ShaderNodeBsdfTransparent"); see.inputs["Color"].default_value = (.62, .84, .76, 1); lp = nt.nodes.new("ShaderNodeLightPath"); mx = nt.nodes.new("ShaderNodeMixShader")      # light passes through, so its shadow is tinted, not black
-    nt.links.new(lp.outputs["Is Shadow Ray"], mx.inputs[0]); nt.links.new(b.outputs[0], mx.inputs[1]); nt.links.new(see.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs["Surface"]); return m
-
-def merged(paths):
-    """One outline without overlaps. The font draws its a from overlapping pieces, and glass shows every hidden wall."""
-    import pathops
-    from fontTools.pens.recordingPen import RecordingPen
-    k = 1000; P = pathops.Path(); pen = P.getPen(); v = lambda q: (q[0]*k, q[1]*k); u = lambda q: (q[0]/k, q[1]/k)
-    for p in paths:
-        pen.moveTo(v(p[0][0]))
-        for a, h, g, e in p: pen.lineTo(v(e)) if h is None else pen.curveTo(v(h), v(g), v(e))
-        pen.closePath()
-    P.simplify(fix_winding=True); rec = RecordingPen(); P.draw(rec); out, cur, start = [], None, None
-    for op, a in rec.value:
-        if op == "moveTo": cur = start = a[0]; out.append([])
-        elif op == "lineTo": out[-1].append((cur, None, None, a[0])); cur = a[0]
-        elif op == "curveTo": out[-1].append((cur, *a)); cur = a[2]
-        elif op == "qCurveTo":
-            for i, c in enumerate(a[:-1]):
-                e = a[-1] if i == len(a) - 2 else ((c[0]+a[i+1][0])/2, (c[1]+a[i+1][1])/2); w = lambda q: (q[0] + (c[0]-q[0])*2/3, q[1] + (c[1]-q[1])*2/3)
-                out[-1].append((cur, w(cur), w(e), e)); cur = e
-        elif op == "closePath" and hypot(cur[0]-start[0], cur[1]-start[1]) > .5: out[-1].append((cur, None, None, start))
-    return [[tuple(None if q is None else u(q) for q in sg) for sg in p if hypot(sg[0][0]-sg[3][0], sg[0][1]-sg[3][1]) > .5] for p in out if len(p) > 1]
-
-def solid_letter(me, paths, height, round_=.05, steps=4):
-    """A sealed slab from outlines: rings of the same points, joined up the side, and caps that use only those points."""
-    from mathutils.geometry import tessellate_polygon
-    loops = []
-    for p in paths:
-        pts = []
-        for a, h, g, e in p:
-            m = 1 if h is None else 14
-            for j in range(m): q = j/m; pts.append(a if h is None else tuple((1-q)**3*a[d] + 3*(1-q)**2*q*h[d] + 3*(1-q)*q*q*g[d] + q**3*e[d] for d in (0, 1)))
-        pts = [q for q, before in zip(pts, pts[-1:] + pts[:-1]) if hypot(q[0]-before[0], q[1]-before[1]) > .004]
-        if len(pts) > 2: loops.append(pts)
-    area = lambda l: sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(l, l[1:] + l[:1]))
-    if area(max(loops, key=lambda l: abs(area(l)))) < 0: loops = [l[::-1] for l in loops]      # outside runs counter-clockwise, holes clockwise
-    inward = []
-    for l in loops:
-        for a, b, c in zip(l[-1:] + l[:-1], l, l[1:] + l[:1]):
-            u, v = Vector((b[0]-a[0], b[1]-a[1])).normalized(), Vector((c[0]-b[0], c[1]-b[1])).normalized(); m = Vector((-u.y - v.y, u.x + v.x)); m = m.normalized() if m.length > 1e-4 else Vector((-u.y, u.x))
-            inward.append(m/max(.55, m.dot(Vector((-u.y, u.x)))))
-    flat = [q for l in loops for q in l]; n = len(flat); quarter = [(round_*(1 - sin(pi/2*j/steps)), round_*(1 - cos(pi/2*j/steps))) for j in range(steps + 1)]      # how far in, how far up
-    rings = [(d, z) for d, z in quarter] + [(d, height - z) for d, z in quarter[::-1]]
-    verts = [(q[0] + m.x*d, q[1] + m.y*d, z) for d, z in rings for q, m in zip(flat, inward)]; faces = []
-    for k in range(len(rings) - 1):
-        o = 0
-        for l in loops:
-            for j in range(len(l)): a, b = o + j, o + (j + 1) % len(l); faces.append((k*n + a, k*n + b, (k+1)*n + b, (k+1)*n + a))
-            o += len(l)
-    top = (len(rings) - 1)*n
-    for a, b, c in tessellate_polygon([[Vector((*q, 0)) for q in l] for l in loops]):
-        if (flat[b][0]-flat[a][0])*(flat[c][1]-flat[a][1]) - (flat[c][0]-flat[a][0])*(flat[b][1]-flat[a][1]) < 0: b, c = c, b
-        faces += [(top + a, top + b, top + c), (a, c, b)]
-    me.clear_geometry(); me.from_pydata(verts, [], faces); smooth_mesh(me, 40)
-
-def solo_design():
-    g = empty(); gl = [glyph(v, 760, W, H, 505) for v in (900, 100, 500, 200)]; letter = link(bpy.data.objects.new("letter", bpy.data.meshes.new("letter")), g); letter.data.materials.append(glass()); letter.location.z = .5
-    white, ink = mat(B.PAPER), INK(); knob = block_mesh(.14, .14, .14, .018); knob.materials.append(white); tip = puck_mesh(.045, .10, .015); tip.materials.append(ink)
-    knobs = [link(bpy.data.objects.new("k", knob), g) for _ in gl[0][1]]; tips = [link(bpy.data.objects.new("t", tip), g) for _ in gl[0][2]]
-    wire = bpy.data.curves.new("w", "CURVE"); wire.dimensions = "3D"; wire.bevel_depth = .018; wire.bevel_resolution = 3; wire.materials.append(white); link(bpy.data.objects.new("w", wire), g)
-    for _ in gl[0][2]: q = wire.splines.new("POLY"); q.points.add(1)
-    under = [link(bpy.data.objects.new("u", puck_mesh(r, .12, .03, 96)), g) for r in (1.15, .62, .8)]
-    for o, c in zip(under, (B.YELLOW, B.RED, B.BLUE)): o.data.materials.append(mat(c))
-    def update(t):
-        i, j, k = between(gl, t, T, .2); a, b = gl[i], gl[j]; solid_letter(letter.data, merged(mix(a[0], b[0], k)), 1.1); m = lambda p, q: (lerp(p[0], q[0], k), lerp(p[1], q[1], k)); z = 1.78
-        for o, p, q in zip(knobs, a[1], b[1]): o.location = (*m(p, q), z)
-        for q, o, p, e in zip(wire.splines, tips, a[2], b[2]):
-            for pt, u, v in zip(q.points, p, e): pt.co = (*m(u, v), z, 1)
-            o.location = (*m(p[1], e[1]), z)
-        for o, r, f, s0 in zip(under, (1.25, 1.75, 1.9), (0, 2.2, 4.4), (1, -1, 1)): x = s0*2*pi*t/T + f; o.location = (r*1.25*cos(x), r*sin(x) - .1, .06 + .13*under.index(o))
-    return update, B.GREEN, 31, 12, 4.1
-def solo_muscle():
-    n, K, R_ = 61, 96, 1.55; cu = bpy.data.curves.new("m", "CURVE"); cu.dimensions = "3D"; cu.bevel_resolution = 5; cu.use_fill_caps = True; [cu.materials.append(mat(c, name="fibre")) for c in (B.RED, "#c8102e", "#ff6a3d")]
-    link(bpy.data.objects.new("m", cu), None); L_ = 15.0
-    for i in range(n): q = cu.splines.new("NURBS"); q.points.add(K); q.use_endpoint_u = True; q.material_index = (0, 1, 2, 0, 2, 1, 0)[i*i % 7]
-    def update(t):
-        f = (t/(T/2)) % 1; c = smooth(f/.30)*(1 - smooth((f - .42)/.58)); cu.bevel_depth = .118 + .045*c
-        for i, q in enumerate(cu.splines):
-            r0 = ((i + .5)/n)**.5; a0 = i*2.39996
-            for j, p in enumerate(q.points):
-                x = L_*(j/K - .5); belly = exp(-(x/(3.1 - .75*c))**2); r = R_*r0*(.36 + (.40 + .34*c)*belly); a = a0 + 2*pi*t/T + (.55 + .5*c)*x*.22
-                p.co = (x, r*cos(a), 1.95 + r*sin(a), 1)
-    return update, B.PINK, 50, 9, 4.9
-if A.solo:
-    solo, ground, tip_, swing, wide = {"design": solo_design, "muscle": solo_muscle}[A.solo]()
-    for o in poster: o.hide_render = True
-    floor.is_shadow_catcher = False; floor.data.materials.append(mat(ground, .7, 0, "floor")); cam.data.lens = 36*D/(wide*2)
-
 # ---------------------------------------------------------------- render
 sc.render.engine = "CYCLES"; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "METAL"; pr.get_devices()
 for d in pr.devices: d.use = d.type == "METAL"
@@ -479,9 +386,6 @@ fo.format.media_type = "IMAGE"; fo.format.file_format = "PNG"; fo.format.color_m
 fo.file_output_items.new("FLOAT", "solid"); g.links.new(rl.outputs["solid"], fo.inputs["solid"]); fo.directory = str(Path(A.out)/"solid")
 
 def set_time(t):
-    if A.solo:
-        solo(t); a = 2*pi*t/T; R = Matrix.Rotation(radians(-8 + swing*sin(a)), 4, "Z") @ Matrix.Rotation(radians(tip_ + 3*cos(a)), 4, "X")
-        cam.matrix_world = Matrix.Translation(Vector((0, 0, 1.2)) + R @ Vector((0, 0, D))) @ R; return
     for q in TILES.values(): q["root"].matrix_world = pose(q, t); q["update"](t)
     if TUMBLE[0] - .1 < t < TURNED: lay_poster(t)
     floor.location.z = depth(t); aim(t)
@@ -504,13 +408,7 @@ def check(fps=60):
     print("CHECK px per 1/60 s: biggest step %.1f at %.2f, biggest change of step %.1f at %.2f | off canvas %.1f px at %.2f | floor clearance %.3f at %.2f | loop gap %.3f px" % (*worst, *jerk, *out, *low, gap))
 
 import time
-if not A.solo: lay_poster(TUMBLE[0]); frame_camera()      # before they tumble, the backs only show from the side
-if A.check and A.solo == "design":      # the glass must be sealed in every frame, or its refraction flickers
-    bad = []; letter = bpy.data.objects["letter"]
-    for i in range(round(T*A.fps)):
-        set_time(i/A.fps); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); e = letter.evaluated_get(dg); bm = bmesh.new(); bm.from_mesh(e.to_mesh()); bm.edges.ensure_lookup_table()
-        bad.append((sum(len(x.link_faces) != 2 for x in bm.edges), round(bm.calc_volume(), 2))); bm.free(); e.to_mesh_clear()
-    print("CHECK frames with open edges", sum(b[0] > 0 for b in bad), "worst", max(b[0] for b in bad), "volume", min(b[1] for b in bad), max(b[1] for b in bad), "biggest step", round(max(abs(p[1] - q[1]) for p, q in zip(bad, bad[1:] + bad[:1])), 2)); sys.exit()
+lay_poster(TUMBLE[0]); frame_camera()      # before they tumble, the backs only show from the side
 if A.check: check(); sys.exit()
 Path(A.out).mkdir(parents=True, exist_ok=True); t00 = time.time()
 times = [float(v) for v in A.at.split(",")] if A.at else [i/A.fps for i in range(round(A.t0*A.fps), round(A.t1*A.fps))]

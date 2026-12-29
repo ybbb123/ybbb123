@@ -23,12 +23,11 @@ def fetch(call, last):
     return out
 
 def draw(values):
-    """Grey text on nothing, so it sits on any of GitHub's backgrounds."""
-    files = {}; items = [(f"{values[k]:,}", LABELS[k]) for k in LABELS if k in values]
-    for suffix, W, H, cols, big, small in (("", 1200, 116, 4, 44, 21), ("-tall", 1200, 380, 2, 96, 46)):
-        s = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"><title>{", ".join(" ".join(i) for i in items)}</title>'
-        for i, (n, label) in enumerate(items):
-            x, y = B.GUT + (i % cols)*W/cols, big + 8 + (i//cols)*(H/2 if cols == 2 else 0)
-            s += B.text(n, x, y, big, track=-.01, fill="#808790") + B.text(label, x, y + small*1.5, small, w=500, track=-.015, fill="#808790")
-        files[f"stats{suffix}.svg"] = s + "</svg>"
-    return files
+    """Grey text on nothing, so it sits on any of GitHub's backgrounds: one line that runs from edge to edge, or two by two on phones."""
+    items = [(f"{values[k]:,}", LABELS[k]) for k in LABELS if k in values]; grey = dict(fill="#808790")
+    size = 22; mid = size*.32; long = [B.wide(n, size, track=-.01) + mid + B.wide(label, size, 500, -.015) for n, label in items]; gap = (1200 - sum(long))/max(1, len(items) - 1)
+    line = pairs = ""; x = 0
+    for i, ((n, label), w) in enumerate(zip(items, long)):
+        line += B.text(n, x, 52, size, track=-.01, **grey) + B.text(label, x + B.wide(n, size, track=-.01) + mid, 52, size, w=500, track=-.015, **grey); x += w + gap
+        a, b = i % 2*600, 112 + i//2*158; pairs += B.text(n, a, b, 54, track=-.01, **grey) + B.text(label, a, b + 56, 42, w=500, track=-.015, **grey)
+    return {f"stats{suffix}.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 {h}" width="1200" height="{h}" role="img"><title>{", ".join(" ".join(i) for i in items)}</title>{body}</svg>' for suffix, h, body in (("", 72, line), ("-tall", 346, pairs))}

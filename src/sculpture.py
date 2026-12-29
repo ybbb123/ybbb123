@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 import pillow_avif
 from pillow_avif import AvifImagePlugin
+from build import INSET, INSET_TALL
 Image.register_save_all("AVIF", AvifImagePlugin._save_all)      # not Pillow's own encoder: that one writes no keyframes, and Safari crawls
 
 HERE = Path(__file__).resolve().parent
@@ -18,12 +19,13 @@ INK, GREY = "#0b0b0c", "#e7e7e3"
 
 # Each shape is built two blocks deep, from the ground up.
 SHAPES = {
-    "yb": ["#...#.#....", "#...#.#....", "#...#.#####", "#####.#...#", "....#.#...#", "....#.#...#", "#####.#####"],
-    "heart": [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."],
-    "smile": ["..#####..", ".#######.", "##.###.##", "#########", "##.###.##", ".##...##.", "..#####.."],
+    "heart": [".##...##.", "####.####", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."],
+    "star": ["....#....", "...###...", "#########", ".#######.", "..#####..", ".###.###.", "##.....##"],
     "bolt": ["...####", "..####.", ".####..", "######.", "..###..", ".###...", ".##...."],
 }
 ORDER = list(SHAPES)
+# What is still missing is drawn in a pale colour of its own: front, side, top, lines.
+GHOST = {"heart": ("#f7cfd6", "#efbcc6", "#fbdde2", "#d98f9e"), "star": ("#f5e6ab", "#ecd98f", "#faefc4", "#c9ae4e"), "bolt": ("#d5d9f8", "#c3c8f1", "#e2e5fb", "#959ddb")}
 
 def cells(shape):
     """Every position, in the order blocks land: bottom row first, back layer before front."""
@@ -111,13 +113,13 @@ def frame(state, tall, t, moving=True):
 
 def outline(state, tall, im):
     """What is still missing, as a faint drawing behind the blocks."""
-    todo = cells(shape_of(state)); whole = set(todo); s, P = place(state, tall); d = ImageDraw.Draw(im)
+    todo = cells(shape_of(state)); whole = set(todo); front, side, top, lines = GHOST[shape_of(state)]; s, P = place(state, tall); d = ImageDraw.Draw(im)
     for x, y, z in sorted(todo[len(state["blocks"]):], key=back_to_front):
         a, b, c = x - .5, y - .5, z; faces = []
-        if (x, y-1, z) not in whole: faces.append(("#dcdcd8", [(a, b, c), (a+1, b, c), (a+1, b, c+1), (a, b, c+1)]))
-        if (x-1, y, z) not in whole: faces.append(("#d3d3cf", [(a, b, c), (a, b+1, c), (a, b+1, c+1), (a, b, c+1)]))
-        if (x, y, z+1) not in whole: faces.append(("#e2e2de", [(a, b, c+1), (a+1, b, c+1), (a+1, b+1, c+1), (a, b+1, c+1)]))
-        for colour, f in faces: p = [P(*v) for v in f]; d.polygon(p, fill=colour); d.line(p + p[:1], fill="#a9a9a5", width=3, joint="curve")
+        if (x, y-1, z) not in whole: faces.append((front, [(a, b, c), (a+1, b, c), (a+1, b, c+1), (a, b, c+1)]))
+        if (x-1, y, z) not in whole: faces.append((side, [(a, b, c), (a, b+1, c), (a, b+1, c+1), (a, b, c+1)]))
+        if (x, y, z+1) not in whole: faces.append((top, [(a, b, c+1), (a+1, b, c+1), (a+1, b+1, c+1), (a, b+1, c+1)]))
+        for colour, f in faces: p = [P(*v) for v in f]; d.polygon(p, fill=colour); d.line(p + p[:1], fill=lines, width=3, joint="curve")
 
 _base = {}
 def base(state, tall):
@@ -128,8 +130,8 @@ def base(state, tall):
     n, total = len(state["blocks"]), len(cells(shape_of(state))); names = []
     for _, who in state["blocks"][::-1]:
         if who not in names: names.append(who)
-    if tall: big, small, x, y, lead = 128, 54, 56, 160, 122
-    else: big, small, x, y, lead = 82, 27, 40, 106, 78
+    if tall: big, small, x, y, lead = 128, 54, INSET_TALL, 160, 122
+    else: big, small, x, y, lead = 82, 27, INSET, 106, 78
     for i, line in enumerate(("Build this", "with me")): write(d, q(x, y + i*lead), line, big*SS)
     lines = ("Pick a colour below.", "Your block drops in here.") if n < total else ("Finished. The next block", "starts a new shape.")
     for i, line in enumerate(lines): write(d, q(x, y + lead + small*(1.9 + 1.28*i)), line, small*SS, 500, track=-.02)

@@ -25,7 +25,7 @@ def edit(change):      # put the branch in a given state
     subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "t"], check=True); subprocess.run(["git", "-C", str(d), "push", "-q"], check=True)
 
 live.main(); assert state()["blocks"] == [] and drawn == [0]                                         # first run: the empty outline
-a = add("block: red", "ann"); live.main(); assert state()["blocks"] == [["red", "ann"]] and a["why"] == "completed" and "number 1 of 72" in a["said"][0] and commits() == 1
+a = add("block: red", "ann"); live.main(); assert state()["blocks"] == [["red", "ann"]] and a["why"] == "completed" and "number 1 of 92" in a["said"][0] and commits() == 1
 b = add("block: blue", "ann"); live.main(); assert len(state()["blocks"]) == 1 and b["why"] == "not_planned" and "60 min" in b["said"][0]      # again within the hour
 edit(lambda s: s["last"].update(ann=(datetime.now(timezone.utc) - timedelta(minutes=61)).isoformat()))
 c = add("block: blue", "ann"); live.main(); assert len(state()["blocks"]) == 2 and c["why"] == "completed"                                     # after the hour
@@ -39,11 +39,11 @@ z = add("block: lilac", "dan"); BREAK.add("reply")
 try: live.main(); raise SystemExit("should have failed")
 except OSError: pass
 BREAK.clear(); assert len(state()["blocks"]) == 5 and z["state"] == "open"; live.main(); assert len(state()["blocks"]) == 5 and z["state"] == "closed"                                          # a lost reply does not place twice
-edit(lambda s: s.update(blocks=[["red", "ann"]]*71)); last, nxt = add("block: yellow", "fay"), add("block: red", "gus"); live.main(); s = state()
-assert "finished" in last["said"][0] and s["round"] == 1 and s["blocks"] == [["red", "gus"]] and "1 of 54" in nxt["said"][0]
-files = subprocess.run(["git", "-C", str(remote), "ls-tree", "-r", "--name-only", "live"], capture_output=True, text=True).stdout.split(); assert "finished/001-yb.webp" in files, files
+edit(lambda s: s.update(blocks=[["red", "ann"]]*91)); last, nxt = add("block: yellow", "fay"), add("block: red", "gus"); live.main(); s = state()
+assert "finished" in last["said"][0] and s["round"] == 1 and s["blocks"] == [["red", "gus"]] and f"1 of {len(sculpture.cells('star'))}" in nxt["said"][0]
+files = subprocess.run(["git", "-C", str(remote), "ls-tree", "-r", "--name-only", "live"], capture_output=True, text=True).stdout.split(); assert "finished/001-heart.webp" in files, files
 assert commits() == 1
-for r in range(4):      # every shape draws, and the loop ends where it starts
+for r in range(len(sculpture.ORDER)):      # every shape draws, and the loop ends where it starts
     s = sculpture.fresh(); s["round"] = r; s["blocks"] = [["red", "a"]]*5
     for tall in (0, 1): assert sculpture.frame(s, tall, 0).tobytes() == sculpture.frame(s, tall, sculpture.LOOP).tobytes()
 print("all passed", files)

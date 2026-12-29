@@ -4,10 +4,7 @@
 """Writes README.md and the buttons. Run: uv run src/build.py
 
 What else is on the page, and what makes it:
-  tiles/scene*              scene.py (Blender), then clips.py
-  tiles/outcraft-design*    scene.py --solo design, then clips.py
-  tiles/muscle-recovery*    scene.py --solo muscle, then clips.py
-  tiles/shatter*, spiral*   recorded from the real Outcraft UI components, then clips.py
+  tiles/scene*              draw.py, with the light that light.py measured in scene.py's frames
   the sculpture and stats   live.py, run by GitHub Actions, on the `live` branch
 
 This file also holds the page's shared drawing: letters, type, colours and the tile layout.
@@ -49,6 +46,10 @@ def text(s, x, y, size, w=600, track=-0.035, fill=INK):
         g = gs[cmap[ord(ch)]]; g.draw(TransformPen(pen, (k, 0, 0, -k, cx, y)))
         cx += g.width * k + size * track
     return f'<path fill="{fill}" d="{pen.getCommands()}"/>'
+
+def wide(s, size, w=600, track=-.035):
+    """How far text() runs."""
+    f = font(w); gs = f.getGlyphSet(); cmap = f.getBestCmap(); return sum(gs[cmap[ord(c)]].width*size/f["head"].unitsPerEm + size*track for c in s)
 
 # ---------------------------------------------------------------- the letters y and b, fitted to any box
 K = .5523
@@ -98,48 +99,49 @@ TALL = dict(H=1640, pitch=43, yaw=-38, ts={"ui": 84, "yb": 0, "originals": 54, "
 
 # ---------------------------------------------------------------- the page
 SITE, GH = "https://outcraft-ui.vercel.app", "https://github.com/ybbb123"
-REPO, LIVE = f"{GH}/ybbb123", "https://raw.githubusercontent.com/ybbb123/ybbb123/live"
+REPO, RAW = f"{GH}/ybbb123", "https://raw.githubusercontent.com/ybbb123/ybbb123"
+TILES, LATER = f"{RAW}/main/tiles/{{}}", f"{REPO}/blob/{{}}?raw=true"
+# The order pictures load in. GitHub drops every tag that could set it, but not every address leads straight to the file: TILES does, LATER is
+# sent on twice. Only the scene goes straight, so it has the line to itself while the others are still finding their way.
 COLOURS = [("red", RED, INK), ("blue", BLUE, PAPER), ("yellow", YELLOW, INK), ("green", GREEN, INK), ("pink", PINK, INK), ("lilac", LILAC, INK)]
-LINKS = [("outcraft-ui", "Outcraft UI", GREY, INK, SITE), ("npm", "npm", GREY, INK, "https://www.npmjs.com/package/outcraft"), ("email", "Email", GREY, INK, "mailto:yuebo.dev@gmail.com")]
+LINKS = [("outcraft-ui", "Outcraft UI", SITE), ("npm", "npm", "https://www.npmjs.com/package/outcraft"), ("email", "Email", "mailto:yuebo.dev@gmail.com")]
 PHONE, STILL = "(max-width: 1011px)", "(prefers-reduced-motion: reduce)"
 
-def svg(name, w, h, title, body):
-    (OUT / f"{name}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img"><title>{title}</title>{body}</svg>')
-def box(w, h, colour): return f'<rect x="{GUT}" y="{GUT}" width="{w-2*GUT}" height="{h-2*GUT}" fill="{colour}"/>'
-def lower(body): return f'<g transform="translate(0 {GUT})">{body}</g>'      # room above: the sculpture has no clear edge of its own
+# Sculpture, colours and links meet edge to edge, as one piece. Their text starts on shared lines: this far in from the left of the piece, or of a colour.
+INSET, INSET_TALL = 34, 40
+def svg(name, w, h, title, colour, body):      # stretched to the very edge of the space it gets, so no hairline shows between neighbours
+    (OUT / f"{name}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" preserveAspectRatio="none" role="img"><title>{title}</title><path fill="{colour}" d="M0 0h{w}v{h}H0z"/>{body}</svg>')
 def arrow(x, y, s, colour): return f'<path fill="none" stroke="{colour}" stroke-width="{n(s*.18)}" d="M{n(x)} {n(y)}l{n(s)} {n(-s)}M{n(x+s*.2)} {n(y-s)}h{n(s*.8)}v{n(s*.8)}"/>'
 def plus(x, y, s, colour): return f'<path fill="none" stroke="{colour}" stroke-width="{n(s*.18)}" d="M{n(x-s/2)} {n(y)}h{n(s)}M{n(x)} {n(y-s/2)}v{n(s)}"/>'
 
 def buttons():
     for slug, colour, ink in COLOURS:
-        label = slug.title(); svg(f"block-{slug}", 200, 96 + GUT, f"Place a {slug} block", lower(box(200, 96, colour) + text(label, 28, 59, 31, fill=ink) + plus(166, 48, 20, ink)))
-        svg(f"block-{slug}-tall", 200, 200 + GUT, f"Place a {slug} block", lower(box(200, 200, colour) + text(label, 24, 168, 50, fill=ink) + plus(48, 56, 40, ink)))
-    for slug, label, colour, ink, _ in LINKS:
-        svg(slug, 400, 96, label, box(400, 96, colour) + text(label, 30, 59, 31, fill=ink) + arrow(350, 58, 20, ink)); svg(f"{slug}-tall", 400, 128, label, box(400, 128, colour) + text(label, 28, 79, 44, fill=ink))
+        label = slug.title(); svg(f"block-{slug}", 200, 96, f"Place a {slug} block", colour, text(label, INSET, 59, 30, fill=ink) + plus(162, 48, 20, ink))
+        svg(f"block-{slug}-tall", 200, 200, f"Place a {slug} block", colour, text(label, INSET_TALL, 164, 42, fill=ink) + plus(INSET_TALL + 19, 60, 38, ink))
+    for slug, label, _ in LINKS:
+        svg(slug, 400, 96, label, GREY, text(label, INSET, 59, 30) + arrow(352, 58, 20, INK)); svg(f"{slug}-tall", 400, 150, label, GREY, text(label, INSET_TALL, 90, 42) + arrow(326, 88, 28, INK))
 
 def link(href, inner): return f'<a href="{href}">{inner}</a>'
-def moving(name, width, alt, at="tiles"):
-    """AVIF loops. Browsers without AVIF, and people who prefer less motion, get a still."""
-    s = lambda media, file, kind: f'<source media="{media}" type="image/{kind}" srcset="{at}/{file}">'
-    phone = s(f"{PHONE} and {STILL}", f"{name}-tall-still.webp", "webp"); loop = s(PHONE, f"{name}-tall.avif", "avif")
-    return f'<picture>{phone}{s(STILL, f"{name}-still.webp", "webp")}{loop}<source type="image/avif" srcset="{at}/{name}.avif"><img align="top" width="{width}" src="{at}/{name}-still.webp" alt="{alt}"></picture>'
-def fixed(name, width, alt, at="tiles"): return f'<picture><source media="{PHONE}" srcset="{at}/{name}-tall.svg"><img align="top" width="{width}" src="{at}/{name}.svg" alt="{alt}"></picture>'
+KINDS = {"avif": "image/avif", "webp": "image/webp", "svg": "image/svg+xml"}
+def moving(name, width, alt, at=TILES, loop="svg", still="svg"):
+    """A loop, and a still for browsers that can't play it and people who prefer less motion."""
+    s = lambda media, file, kind: f'<source {media}type="{KINDS[kind]}" srcset="{at.format(f"{file}.{kind}")}">'
+    return (f'<picture>{s(f'media="{PHONE} and {STILL}" ', f"{name}-tall-still", still)}{s(f'media="{STILL}" ', f"{name}-still", still)}'
+        f'{s(f'media="{PHONE}" ', f"{name}-tall", loop)}{s("", name, loop)}<img align="top" width="{width}" src="{at.format(f"{name}-still.{still}")}" alt="{alt}"></picture>')
+def fixed(name, width, alt, at=LATER.format("main/tiles/{}")): return f'<picture><source media="{PHONE}" srcset="{at.format(f"{name}-tall.svg")}"><img align="top" width="{width}" src="{at.format(f"{name}.svg")}" alt="{alt}"></picture>'
 
 def readme():
     rows = [
         link(SITE, moving("scene", "100%", "yb. A grid of six 3D tiles lifts off the page, turns in space and lands as one giant yb, then flips back. Outcraft UI: interfaces worth stopping for.")),
-        link(f"{REPO}/issues?q=is%3Aissue+block", moving("sculpture", "98.67%", "Build this with me. A sculpture made of coloured blocks, placed one by one by visitors.", LIVE)),
-        "".join(link(f"{REPO}/issues/new?title=block%3A%20{c}&body=Press%20the%20green%20button%20to%20drop%20your%20{c}%20block.", fixed(f"block-{c}", "16.66%", f"Place a {c} block")) for c, _, _ in COLOURS),
-        "".join(link(href, fixed(slug, "33.33%", label)) for slug, label, _, _, href in LINKS),
-        link(f"{SITE}/originals/shatter", moving("shatter", "50%", "Shatter, an Outcraft UI Original: glass breaks into shards and a new picture forms behind it.")) + link(f"{SITE}/originals/spiral-gallery", moving("spiral-gallery", "50%", "Spiral Gallery, an Outcraft UI Original: pictures wind around a slowly turning spiral.")),
-        link(f"{GH}/Outcraft-Design", moving("outcraft-design", "50%", "Outcraft Design: a glass letter a, reshaped by its curve handles.")) + link(f"{GH}/Muscle-recovery-engine", moving("muscle-recovery", "50%", "Muscle Recovery, in research: a bundle of muscle fibres contracts and relaxes.")),
-        fixed("stats", "100%", "Public contributions this year, pull requests, components, and npm downloads this month.", LIVE),
+        link(f"{REPO}/issues?q=is%3Aissue+block", moving("sculpture", "98.67%", "Build this with me. A sculpture made of coloured blocks, placed one by one by visitors.", LATER.format("live/{}"), "avif", "webp")),
+        "".join(link(f"{REPO}/issues/new?title=block%3A%20{c}&body=Press%20the%20green%20button%20to%20drop%20your%20{c}%20block.", fixed(f"block-{c}", "16.445%", f"Place a {c} block")) for c, _, _ in COLOURS),
+        "".join(link(href, fixed(slug, "32.89%", label)) for slug, label, href in LINKS),
+        fixed("stats", "98.67%", "Public contributions this year, pull requests, components, and npm downloads this month.", LATER.format("live/{}")),
     ]
     (ROOT / "README.md").write_text("<p align=\"center\">" + "".join(rows) + "</p>\n")
 
 def main():
     OUT.mkdir(exist_ok=True)
-    for old in OUT.glob("*.svg"): old.unlink()
     buttons(); readme()
 
 if __name__ == "__main__": main()
