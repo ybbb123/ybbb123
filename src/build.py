@@ -5,6 +5,7 @@
 
 What else is on the page, and what makes it:
   tiles/scene*              draw.py, with the light that light.py measured in scene.py's frames
+  tiles/scene.avif          film.py, from draw.py's scene
   the sculpture and stats   live.py, run by GitHub Actions, on the `live` branch
 
 This file also holds the page's shared drawing: letters, type, colours and the tile layout.
@@ -126,18 +127,22 @@ def link(href, inner): return f'<a href="{href}">{inner}</a>'
 # the picture, so the height has to be known: the README is 846 wide on desktop, and 82 narrower than the screen on phones. Other widths don't hold.
 PHONES = (320, 344, 360, 375, 384, 390, 393, 402, 411, 412, 414, 428, 430, 440)
 HOLD = [(f"(min-width: {w}px) and (max-width: {w}.98px)", "-tall", round((w - 82)*TALL["H"]/1200)) for w in PHONES] + [("(min-width: 1280px)", "", round(846*WIDE["H"]/1200))]
+# Chrome on desktop gets the scene as film.py's AVIF, which it plays in step with the screen. Only Chrome's engine knows this question about folding screens.
+CHROME = "(min-width: 1012px) and (device-posture: continuous)"
 KINDS = {"avif": "image/avif", "webp": "image/webp", "svg": "image/svg+xml"}
-def moving(name, width, alt, at=TILES, loop="svg", still="svg", hold=()):
+def moving(name, width, alt, at=TILES, loop="svg", still="svg", hold=(), chrome=False):
     """A loop, and a still for browsers that can't play it and people who prefer less motion."""
     s = lambda media, file, kind, size="": f'<source {media}type="{KINDS[kind]}" {size}srcset="{at.format(f"{file}.{kind}")}">'
     return (f'<picture>{s(f'media="{PHONE} and {STILL}" ', f"{name}-tall-still", still)}{s(f'media="{STILL}" ', f"{name}-still", still)}'
+        + "".join(s(f'media="{media} and {CHROME}" ', name, "avif", f'width="{width}" height="{h}" ') for media, suffix, h in hold if chrome and not suffix)
+        + (s(f'media="{CHROME}" ', name, "avif") if chrome else "")
         + "".join(s(f'media="{media}" ', name + suffix, loop, f'width="{width}" height="{h}" ') for media, suffix, h in hold) +
         f'{s(f'media="{PHONE}" ', f"{name}-tall", loop)}{s("", name, loop)}<img align="top" width="{width}" src="{at.format(f"{name}-still.{still}")}" alt="{alt}"></picture>')
 def fixed(name, width, alt, at=LATER.format("main/tiles/{}")): return f'<picture><source media="{PHONE}" srcset="{at.format(f"{name}-tall.svg")}"><img align="top" width="{width}" src="{at.format(f"{name}.svg")}" alt="{alt}"></picture>'
 
 def readme():
     rows = [
-        link(SITE, moving("scene", "100%", "yb. A grid of six 3D tiles lifts off the page, turns in space and lands as one giant yb, then flips back. Outcraft UI: interfaces worth stopping for.", hold=HOLD)),
+        link(SITE, moving("scene", "100%", "yb. A grid of six 3D tiles lifts off the page, turns in space and lands as one giant yb, then flips back. Outcraft UI: interfaces worth stopping for.", hold=HOLD, chrome=True)),
         link(f"{REPO}/issues?q=is%3Aissue+block", moving("sculpture", "98.67%", "Build this with me. A sculpture made of coloured blocks, placed one by one by visitors.", LATER.format("live/{}"), "avif", "webp")),
         "".join(link(f"{REPO}/issues/new?title=block%3A%20{c}&body=Press%20the%20green%20button%20to%20drop%20your%20{c}%20block.", fixed(f"block-{c}", "16.445%", f"Place a {c} block")) for c, _, _ in COLOURS),
         "".join(link(href, fixed(slug, "32.89%", label)) for slug, label, href in LINKS),
